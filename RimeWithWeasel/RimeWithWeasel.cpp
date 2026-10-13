@@ -680,7 +680,6 @@ bool RimeWithWeaselHandler::_ShowMessage(Context& ctx, Status& status) {
     return m_ui->IsCountingDown();
   // show as auxiliary string
   std::wstring& tips(ctx.aux.str);
-  bool show_icon = false;
   if (m_message_type == "deploy") {
     if (m_message_value == "start")
       if (GetThreadUILanguage() == MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US))
@@ -708,19 +707,12 @@ bool RimeWithWeaselHandler::_ShowMessage(Context& ctx, Status& status) {
     tips = /*L"【" + */ status.schema_name /* + L"】"*/;
   } else if (m_message_type == "option") {
     status.type = SCHEMA;
-    if (m_message_value == "!ascii_mode") {
-      show_icon = true;
-    } else if (m_message_value == "ascii_mode") {
-      show_icon = true;
-    } else
+    // ascii_mode notifications show the status icon only, without a text tip.
+    if (m_message_value != "!ascii_mode" && m_message_value != "ascii_mode")
       tips = u8tow(m_message_label);
-
     if (m_message_value == "full_shape" || m_message_value == "!full_shape")
       status.type = FULL_SHAPE;
   }
-  auto counter = m_ui->IsCountingDown();
-  if (!show_icon && counter)
-    return counter;
   auto foption = m_show_notifications.find(m_option_name);
   auto falways = m_show_notifications.find("always");
   if ((!add_session && (foption != m_show_notifications.end() ||

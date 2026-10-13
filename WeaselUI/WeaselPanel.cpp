@@ -847,12 +847,27 @@ void WeaselPanel::_Reposition(bool adj) {
   rcWorkArea.bottom -= height;
   int x = m_inputPos.left;
   int y = m_inputPos.bottom;
+  // The server-side tip panel (option/schema switch hints etc.) and the TSF
+  // candidate window are independent top-level windows; both default to the
+  // area below the caret, so they overlap when shown together. Prefer
+  // placing the tip panel above the caret, falling back to below when there
+  // is no room. Reuse the upper placement of the overflow branch below.
+  int y_above = m_inputPos.top - height + 16;
+  if (DPI_SCALE(m_style.shadow_radius) &&
+      DPI_SCALE(m_style.shadow_offset_y) > 0)
+    y_above -= DPI_SCALE(m_style.shadow_offset_y);
+  if (DPI_SCALE(m_style.shadow_radius) > 0)
+    y_above += (DPI_SCALE(m_style.shadow_offset_y) < 0 ||
+                COLORTRANSPARENT(m_style.shadow_color))
+                   ? m_layout->offsetY
+                   : (m_layout->offsetY / 2);
+  const bool place_above = m_in_server && y_above >= rcWorkArea.top;
   if (DPI_SCALE(m_style.shadow_radius)) {
     x -= (DPI_SCALE(m_style.shadow_offset_x) >= 0 ||
           COLORTRANSPARENT(m_style.shadow_color))
              ? m_layout->offsetX
              : (m_layout->offsetX / 2);
-    if (adj)
+    if (adj && !place_above)
       y -= (DPI_SCALE(m_style.shadow_offset_y) > 0 ||
             COLORTRANSPARENT(m_style.shadow_color))
                ? m_layout->offsetY
@@ -884,6 +899,8 @@ void WeaselPanel::_Reposition(bool adj) {
             COLORTRANSPARENT(m_style.shadow_color))
                ? m_layout->offsetY
                : (m_layout->offsetY / 2);
+  } else if (place_above) {
+    y = y_above;
   }
   if (y < rcWorkArea.top)
     y = rcWorkArea.top;
