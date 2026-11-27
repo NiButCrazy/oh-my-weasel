@@ -199,6 +199,9 @@ STDMETHODIMP CCandidateList::FinalizeExactCompositionString() {
 }
 
 void CCandidateList::UpdateUI(const Context& ctx, const Status& status) {
+  // Keep the window style in sync with the latest style sent by the server;
+  // theme, icons and fonts can change at runtime.
+  _ui->style() = _style;
   if (_ui->style().inline_preedit) {
     _ui->style().client_caps |= weasel::INLINE_PREEDIT_CAPABLE;
   } else {

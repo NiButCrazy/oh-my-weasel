@@ -11,6 +11,8 @@ compile_commands.json
 /lib*/*.dll
 /lib*/*.pdb
 /output/*.exp
+/output/nsis-3.08
+/output/nsis-3.10
 /output/Win32/*.exp
 /output/*.ilk
 /output/*.iobj

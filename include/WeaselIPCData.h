@@ -240,6 +240,10 @@ struct UIStyle {
   std::wstring current_ascii_icon;
   std::wstring current_half_icon;
   std::wstring current_full_icon;
+  // 图标内容的 base64 副本：TSF 可能运行在 AppContainer 宿主（开始菜单、
+  // 搜索框）里，无法按路径读取用户目录的 ico 文件，改为从内存构造 HICON
+  std::wstring current_zhung_icon_data;
+  std::wstring current_ascii_icon_data;
   // label format and mark_text
   std::wstring label_text_format;
   std::wstring mark_text;
@@ -317,6 +321,8 @@ struct UIStyle {
         current_ascii_icon(),
         current_half_icon(),
         current_full_icon(),
+        current_zhung_icon_data(),
+        current_ascii_icon_data(),
         label_text_format(L"%s."),
         mark_text(),
         layout_type(LAYOUT_VERTICAL),
@@ -388,6 +394,8 @@ struct UIStyle {
         current_ascii_icon != st.current_ascii_icon ||
         current_half_icon != st.current_half_icon ||
         current_full_icon != st.current_full_icon ||
+        current_zhung_icon_data != st.current_zhung_icon_data ||
+        current_ascii_icon_data != st.current_ascii_icon_data ||
         enhanced_position != st.enhanced_position ||
         click_to_capture != st.click_to_capture ||
         label_text_format != st.label_text_format ||
@@ -453,6 +461,8 @@ void serialize(Archive& ar, weasel::UIStyle& s, const unsigned int version) {
   ar & s.current_ascii_icon;
   ar & s.current_half_icon;
   ar & s.current_full_icon;
+  ar & s.current_zhung_icon_data;
+  ar & s.current_ascii_icon_data;
   ar & s.enhanced_position;
   ar & s.click_to_capture;
   ar & s.label_text_format;

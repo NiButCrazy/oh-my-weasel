@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <WeaselIPC.h>
 #include <WeaselUI.h>
 #include <map>
@@ -108,6 +108,11 @@ class RimeWithWeaselHandler : public weasel::RequestHandler {
   std::string m_last_schema_id;
   std::string m_last_app_name;
   weasel::UIStyle m_base_style;
+  // 上次成功加载的方案图标及其内联数据，供图标读取失败时回落
+  std::wstring m_last_zhung_icon;
+  std::wstring m_last_ascii_icon;
+  std::wstring m_last_zhung_icon_data;
+  std::wstring m_last_ascii_icon_data;
   std::map<std::string, bool> m_show_notifications;
   std::map<std::string, bool> m_show_notifications_base;
   std::function<void()> _UpdateUICallback;

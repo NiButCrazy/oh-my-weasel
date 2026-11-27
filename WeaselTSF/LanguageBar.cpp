@@ -1,10 +1,11 @@
-#include "stdafx.h"
+﻿#include "stdafx.h"
 #include <resource.h>
 #include <thread>
 #include <shellapi.h>
 #include "WeaselTSF.h"
 #include "LanguageBar.h"
 #include "CandidateList.h"
+#include <WeaselIconData.h>
 #include <WeaselUtility.h>
 
 static const DWORD LANGBARITEMSINK_COOKIE = 0x42424242;
@@ -66,7 +67,61 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
 }
 
 CLangBarItemButton::~CLangBarItemButton() {
+  _ReleaseIcons();
   DllRelease();
+}
+
+void CLangBarItemButton::_ReleaseIcons() {
+  if (_hIconZhung) {
+    ::DestroyIcon(_hIconZhung);
+    _hIconZhung = nullptr;
+  }
+  if (_hIconAscii) {
+    ::DestroyIcon(_hIconAscii);
+    _hIconAscii = nullptr;
+  }
+  _hIconZhungKey.clear();
+  _hIconAsciiKey.clear();
+}
+
+HICON CLangBarItemButton::_LoadStatusIcon(bool ascii, int cx, int cy) {
+  HICON& cached = ascii ? _hIconAscii : _hIconZhung;
+  std::wstring& key = ascii ? _hIconAsciiKey : _hIconZhungKey;
+  const std::wstring& data =
+      ascii ? _style.current_ascii_icon_data : _style.current_zhung_icon_data;
+  const std::wstring& path =
+      ascii ? _style.current_ascii_icon : _style.current_zhung_icon;
+  std::wstring wanted;
+  if (!data.empty())
+    wanted = L"data:" + data;
+  else if (!path.empty())
+    wanted = L"file:" + path;
+  if (cached && key == wanted && _hIconCx == cx && _hIconCy == cy)
+    return cached;
+  if (cached) {
+    ::DestroyIcon(cached);
+    cached = nullptr;
+  }
+  // 先记下来源，同一份数据解码失败时不再反复重试
+  key = wanted;
+  _hIconCx = cx;
+  _hIconCy = cy;
+  if (!data.empty()) {
+    // TSF 可能运行在 AppContainer 宿主（开始菜单、搜索框）中，读不到
+    // 用户目录下的 ico 文件，优先用 server 随样式下发的图标内容构造。
+    std::string encoded;
+    encoded.reserve(data.size());
+    for (const wchar_t ch : data)
+      encoded.push_back(static_cast<char>(ch & 0xFF));
+    cached = weasel::CreateIconFromIcoMemory(weasel::Base64Decode(encoded), cx,
+                                             cy);
+  }
+  if (!cached && !path.empty()) {
+    // 普通桌面进程里文件可读，作为数据缺失时的回退
+    cached = static_cast<HICON>(
+        ::LoadImageW(NULL, path.c_str(), IMAGE_ICON, cx, cy, LR_LOADFROMFILE));
+  }
+  return cached;
 }
 
 STDMETHODIMP CLangBarItemButton::QueryInterface(REFIID riid, void** ppvObject) {
@@ -196,27 +251,19 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
-  if (ascii_mode) {
-    if (_style.current_ascii_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_EN), IMAGE_ICON,
-                                  GetSystemMetrics(SM_CXSMICON),
-                                  GetSystemMetrics(SM_CYSMICON), LR_SHARED);
-    else
-      *phIcon =
-          (HICON)LoadImageW(NULL, _style.current_ascii_icon.c_str(), IMAGE_ICON,
-                            GetSystemMetrics(SM_CXSMICON),
-                            GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
-  } else {
-    if (_style.current_zhung_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_ZH), IMAGE_ICON,
-                                  GetSystemMetrics(SM_CXSMICON),
-                                  GetSystemMetrics(SM_CYSMICON), LR_SHARED);
-    else
-      *phIcon =
-          (HICON)LoadImageW(NULL, _style.current_zhung_icon.c_str(), IMAGE_ICON,
-                            GetSystemMetrics(SM_CXSMICON),
-                            GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
+  if (!phIcon)
+    return E_INVALIDARG;
+  *phIcon = NULL;
+  const int cx = GetSystemMetrics(SM_CXSMICON);
+  const int cy = GetSystemMetrics(SM_CYSMICON);
+  if (HICON icon = _LoadStatusIcon(ascii_mode, cx, cy)) {
+    *phIcon = icon;
+    return S_OK;
   }
+  // 方案图标不可用时回落到 DLL 内置的中英文图标
+  *phIcon = (HICON)LoadImageW(
+      g_hInst, MAKEINTRESOURCEW(ascii_mode ? IDI_EN : IDI_ZH), IMAGE_ICON, cx,
+      cy, LR_SHARED);
   return (*phIcon == NULL) ? E_FAIL : S_OK;
 }
 

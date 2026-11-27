@@ -4,8 +4,11 @@
 #include <WeaselConstants.h>
 #include <WeaselStyleColor.h>
 #include <WeaselUtility.h>
+#include <WeaselIconData.h>
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <array>
 #include <vector>
@@ -260,7 +263,14 @@ void RimeWithWeaselHandler::UpdateColorTheme(BOOL darkMode) {
       rime_api->free_status(&status);
     }
   }
-  m_ui->style() = get_session_status(m_active_session).style;
+  if (m_ui) {
+    auto active_session = m_session_status_map.find(m_active_session);
+    if (active_session != m_session_status_map.end())
+      m_ui->style() = active_session->second.style;
+    // Re-render now so a visible tip panel picks up the new icons/style
+    // without waiting for the next notification.
+    m_ui->Refresh();
+  }
 }
 
 BOOL RimeWithWeaselHandler::ProcessKeyEvent(KeyEvent keyEvent,
@@ -614,11 +624,66 @@ void RimeWithWeaselHandler::_LoadSchemaSpecificSettings(
       }
       return std::wstring();
     };
-    style.current_zhung_icon =
-        load_icon(config, "schema/icon", "schema/zhung_icon");
-    style.current_ascii_icon = load_icon(config, "schema/ascii_icon", NULL);
+    // Optional dark-mode icon variants, mirroring style/color_scheme_dark:
+    // schema/icon_dark and schema/ascii_icon_dark take precedence in dark
+    // mode and fall back to the normal icons when unset.
+    const auto load_icon_dark = [&](RimeConfig& config, const char* dark_key,
+                                    const char* key, const char* alias) {
+      if (m_current_dark_mode) {
+        auto dark_icon = load_icon(config, dark_key, NULL);
+        if (!dark_icon.empty())
+          return dark_icon;
+      }
+      return load_icon(config, key, alias);
+    };
+    // 读取图标文件并裁成小尺寸后随样式下发：TSF 语言栏可能运行在
+    // AppContainer 宿主（开始菜单、搜索框）中，读不到用户目录的 ico 文件。
+    const auto load_icon_data = [](const std::wstring& icon_path) {
+      if (icon_path.empty())
+        return std::wstring();
+      std::ifstream in(fs::path(icon_path), std::ios::binary);
+      if (!in)
+        return std::wstring();
+      std::vector<unsigned char> raw((std::istreambuf_iterator<char>(in)),
+                                     std::istreambuf_iterator<char>());
+      // 语言栏只用到 16/24/32 px；更大的尺寸会让 IPC 响应超过
+      // 64KB 的管道缓冲上限（见 PipeChannel），导致样式被截断
+      const auto trimmed = TrimIcoForIpc(raw, 32);
+      if (trimmed.empty())
+        return std::wstring();
+      const std::string encoded = Base64Encode(trimmed.data(), trimmed.size());
+      return std::wstring(encoded.begin(), encoded.end());
+    };
+    style.current_zhung_icon = load_icon_dark(
+        config, "schema/icon_dark", "schema/icon", "schema/zhung_icon");
+    style.current_ascii_icon = load_icon_dark(config, "schema/ascii_icon_dark",
+                                              "schema/ascii_icon", NULL);
     style.current_full_icon = load_icon(config, "schema/full_icon", NULL);
     style.current_half_icon = load_icon(config, "schema/half_icon", NULL);
+    style.current_zhung_icon_data = load_icon_data(style.current_zhung_icon);
+    style.current_ascii_icon_data = load_icon_data(style.current_ascii_icon);
+    // 新会话或方案尚未就绪时可能读不到图标，沿用上次成功的结果，
+    // 避免语言栏回落到内置图标。
+    if (style.current_zhung_icon.empty()) {
+      style.current_zhung_icon = m_last_zhung_icon;
+      style.current_zhung_icon_data = m_last_zhung_icon_data;
+    } else {
+      m_last_zhung_icon = style.current_zhung_icon;
+      m_last_zhung_icon_data = style.current_zhung_icon_data;
+    }
+    if (style.current_ascii_icon.empty()) {
+      style.current_ascii_icon = m_last_ascii_icon;
+      style.current_ascii_icon_data = m_last_ascii_icon_data;
+    } else {
+      m_last_ascii_icon = style.current_ascii_icon;
+      m_last_ascii_icon_data = style.current_ascii_icon_data;
+    }
+    if (style.current_zhung_icon_data.empty())
+      LOG(WARNING) << "方案中文图标无法读取，语言栏将显示内置图标："
+                   << wtou8(style.current_zhung_icon);
+    if (style.current_ascii_icon_data.empty())
+      LOG(WARNING) << "方案英文图标无法读取，语言栏将显示内置图标："
+                   << wtou8(style.current_ascii_icon);
   }
   // load schema icon end
   rime_api->config_close(&config);

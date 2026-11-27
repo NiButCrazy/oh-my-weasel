@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <msctf.h>
 #include <WeaselUI.h>
 
@@ -45,4 +45,14 @@ class CLangBarItemButton : public ITfLangBarItemButton, public ITfSource {
   weasel::UIStyle& _style;
   std::wstring _current_schema_zhung_icon;
   std::wstring _current_schema_ascii_icon;
+  // 已构造的图标句柄及其来源，避免每次 GetIcon 都重新解码或读盘
+  HICON _hIconZhung = nullptr;
+  HICON _hIconAscii = nullptr;
+  std::wstring _hIconZhungKey;
+  std::wstring _hIconAsciiKey;
+  int _hIconCx = 0;
+  int _hIconCy = 0;
+
+  HICON _LoadStatusIcon(bool ascii, int cx, int cy);
+  void _ReleaseIcons();
 };
