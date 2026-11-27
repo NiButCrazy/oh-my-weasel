@@ -64,7 +64,17 @@ HRESULT DeviceResources::EnsureInitialized() {
       reinterpret_cast<void**>(dxFactory.ReleaseAndGetAddressOf()));
   if (FAILED(hr))
     return hr;
-  D2D1_FACTORY_OPTIONS const options = {D2D1_DEBUG_LEVEL_INFORMATION};
+  // 只在调试构建里启用 Direct2D 调试层。Release 构建启用它会让每个加载
+  // TSF 的宿主进程额外加载 D2D1Debug3.dll：该模块在进程退出时先于
+  // weasel.dll 卸载，会把 weasel 尚未析构的 D2D 接口判为泄漏并触发断点
+  // （0x80000003），在微信、浏览器等宿主里表现为退出时报错。
+  D2D1_FACTORY_OPTIONS const options = {
+#ifdef _DEBUG
+      D2D1_DEBUG_LEVEL_INFORMATION
+#else
+      D2D1_DEBUG_LEVEL_NONE
+#endif
+  };
   hr = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, options,
                          d2Factory.ReleaseAndGetAddressOf());
   if (FAILED(hr))
