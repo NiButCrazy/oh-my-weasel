@@ -2,6 +2,22 @@
 
 本文件记录 oh-my-weasel（基于 rime/weasel 的个人构建）的变更。上游历史见 [rime/weasel 的 CHANGELOG](https://github.com/rime/weasel/blob/master/CHANGELOG.md)。
 
+## [0.17.4.1] - 2026-11-28
+
+同步上游 rime/weasel 至 `78ca35b` 并重新构建。
+
+### 同步上游
+
+- 图形资源在 loader lock 下延迟释放，避免 CRT 静态析构触发死锁；同时修复 resize 重入
+- 空候选布局不再产生无效尺寸
+- 安装/升级时保留 Windows 语言设置，迁移旧 Weasel 输入法时保留共享 profile
+- 兼容可选的 preedit cursor 字段
+- CI 适配 librime 发布产物命名变化（本仓库不启用 CI）
+
+### 变更
+
+- 版本号升至 0.17.4.1
+
 ## [0.17.4.0] - 2026-11-28
 
 首个公开发布，基于上游 weasel 0.17.4。
