@@ -2,6 +2,20 @@
 
 本文件记录 oh-my-weasel（基于 rime/weasel 的个人构建）的变更。上游历史见 [rime/weasel 的 CHANGELOG](https://github.com/rime/weasel/blob/master/CHANGELOG.md)。
 
+## [0.18.0.1] - 2026-12-21
+
+同步上游 rime/weasel 至 `4a21139`（0.18.0 发布）并重新构建。
+
+### 同步上游
+
+- 上游 `78ca35b..4a21139` 仅包含 0.18.0 发布元数据（版本号、CHANGELOG、appcast）与 CI 调整，无代码变更
+- 0.18.0 的代码改动已包含在基线 `78ca35b` 中
+- CI 适配 Node.js 24（actions/checkout@v5、cache@v5、upload-artifact@v6，改用 setup-msvc-dev；本仓库不启用 CI）
+
+### 变更
+
+- 版本号升至 0.18.0.1
+
 ## [0.17.4.1] - 2026-11-28
 
 同步上游 rime/weasel 至 `78ca35b` 并重新构建。
