@@ -265,7 +265,18 @@ void RimeWithWeaselHandler::UpdateColorTheme(BOOL darkMode) {
       rime_api->free_status(&status);
     }
   }
-  m_ui->style() = get_session_status(m_active_session).style;
+  if (m_ui) {
+    auto active_session = m_session_status_map.find(m_active_session);
+    if (active_session != m_session_status_map.end())
+      m_ui->style() = active_session->second.style;
+    else
+      m_ui->style() = m_base_style;
+    // Re-render now so a visible tip panel picks up the new icons/style
+    // without waiting for the next notification.
+    m_ui->Refresh();
+  }
+  if (_UpdateUICallback)
+    _UpdateUICallback();
 }
 
 BOOL RimeWithWeaselHandler::ProcessKeyEvent(KeyEvent keyEvent,

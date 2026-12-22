@@ -199,6 +199,10 @@ STDMETHODIMP CCandidateList::FinalizeExactCompositionString() {
 }
 
 void CCandidateList::UpdateUI(const Context& ctx, const Status& status) {
+  const bool style_changed = _ui->style() != _style;
+  // Keep the window style in sync with the latest style sent by the server;
+  // theme, icons and fonts can change at runtime.
+  _ui->style() = _style;
   if (_ui->style().inline_preedit) {
     _ui->style().client_caps |= weasel::INLINE_PREEDIT_CAPABLE;
   } else {
@@ -209,6 +213,8 @@ void CCandidateList::UpdateUI(const Context& ctx, const Status& status) {
   /// if it is owned by active view window
   //_UpdateOwner();
   _ui->Update(ctx, status);
+  if (style_changed)
+    _ui->Refresh();
   if (_uiStarted)
     _UpdateUIElement();
 
