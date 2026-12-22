@@ -28,8 +28,6 @@ struct WeaselTrayIconState {
     state.display_tray_icon = style.display_tray_icon;
     state.disabled = status.disabled;
     state.ascii_mode = status.ascii_mode;
-    state.current_zhung_icon = style.current_zhung_icon;
-    state.current_ascii_icon = style.current_ascii_icon;
     state.dark_mode = style.dark_mode;
     return state;
   }
@@ -37,9 +35,7 @@ struct WeaselTrayIconState {
   bool operator==(const WeaselTrayIconState& rhs) const {
     return valid == rhs.valid && display_tray_icon == rhs.display_tray_icon &&
            disabled == rhs.disabled && ascii_mode == rhs.ascii_mode &&
-           dark_mode == rhs.dark_mode &&
-           current_zhung_icon == rhs.current_zhung_icon &&
-           current_ascii_icon == rhs.current_ascii_icon;
+           dark_mode == rhs.dark_mode;
   }
 
   bool operator!=(const WeaselTrayIconState& rhs) const {
@@ -51,8 +47,6 @@ struct WeaselTrayIconState {
   bool disabled;
   bool ascii_mode;
   bool dark_mode;
-  std::wstring current_zhung_icon;
-  std::wstring current_ascii_icon;
 };
 
 class WeaselTrayIcon : public CSystemTray {
@@ -84,8 +78,6 @@ class WeaselTrayIcon : public CSystemTray {
   weasel::UIStyle& m_style;
   weasel::Status& m_status;
   WeaselTrayMode m_mode;
-  std::wstring m_schema_zhung_icon;
-  std::wstring m_schema_ascii_icon;
   bool m_disabled;
   bool m_dark_mode;
 

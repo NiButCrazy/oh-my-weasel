@@ -612,43 +612,6 @@ void RimeWithWeaselHandler::_LoadSchemaSpecificSettings(
       m_current_dark_mode ? "style/color_scheme_dark" : "style/color_scheme";
   if (rime_api->config_get_string(&config, key, buffer, BUF_SIZE))
     update_color_scheme();
-  // load schema icon start
-  {
-    const auto load_icon = [](RimeConfig& config, const char* key1,
-                              const char* key2) {
-      const auto user_dir = WeaselUserDataPath();
-      const auto shared_dir = WeaselSharedDataPath();
-      const int BUF_SIZE = 255;
-      char buffer[BUF_SIZE + 1] = {0};
-      if (rime_api->config_get_string(&config, key1, buffer, BUF_SIZE) ||
-          (key2 != NULL &&
-           rime_api->config_get_string(&config, key2, buffer, BUF_SIZE))) {
-        auto resource = u8tow(buffer);
-        if (fs::is_regular_file(user_dir / resource))
-          return (user_dir / resource).wstring();
-        else if (fs::is_regular_file(shared_dir / resource))
-          return (shared_dir / resource).wstring();
-      }
-      return std::wstring();
-    };
-    const auto load_icon_dark = [&](RimeConfig& config, const char* dark_key,
-                                    const char* key, const char* alias) {
-      if (m_current_dark_mode) {
-        auto dark_icon = load_icon(config, dark_key, NULL);
-        if (!dark_icon.empty())
-          return dark_icon;
-      }
-      return load_icon(config, key, alias);
-    };
-    style.current_zhung_icon =
-        load_icon_dark(config, "schema/icon_dark", "schema/icon",
-                       "schema/zhung_icon");
-    style.current_ascii_icon = load_icon_dark(
-        config, "schema/ascii_icon_dark", "schema/ascii_icon", NULL);
-    style.current_full_icon = load_icon(config, "schema/full_icon", NULL);
-    style.current_half_icon = load_icon(config, "schema/half_icon", NULL);
-  }
-  // load schema icon end
   rime_api->config_close(&config);
 }
 

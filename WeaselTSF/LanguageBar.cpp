@@ -54,8 +54,8 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
                                        weasel::UIStyle& style)
     : _status(0),
       _style(style),
-      _current_schema_zhung_icon(),
-      _current_schema_ascii_icon() {
+      _dark_mode(false),
+      _initialized(false) {
   DllAddRef();
 
   _pLangBarItemSink = NULL;
@@ -63,6 +63,7 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
   _pTextService = pTextService;
   _guid = guid;
   ascii_mode = false;
+  _dark_mode = _style.dark_mode;
 }
 
 CLangBarItemButton::~CLangBarItemButton() {
@@ -201,18 +202,12 @@ STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
   *phIcon = NULL;
   const int cx = GetSystemMetrics(SM_CXSMICON);
   const int cy = GetSystemMetrics(SM_CYSMICON);
-  const std::wstring& icon_path =
-      ascii_mode ? _style.current_ascii_icon : _style.current_zhung_icon;
-  if (!icon_path.empty())
-    *phIcon = (HICON)LoadImageW(NULL, icon_path.c_str(), IMAGE_ICON, cx, cy,
-                                LR_LOADFROMFILE);
-  if (!*phIcon) {
-    const UINT fallback =
-        ascii_mode ? (_style.dark_mode ? IDI_EN_DARK : IDI_EN)
-                   : (_style.dark_mode ? IDI_ZH_DARK : IDI_ZH);
-    *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(fallback), IMAGE_ICON,
-                                cx, cy, LR_SHARED);
-  }
+  // 图标完全由 Weasel 控制：按中英与深浅状态选择内置图标。
+  const UINT icon_id =
+      ascii_mode ? (_style.dark_mode ? IDI_EN_DARK : IDI_EN)
+                 : (_style.dark_mode ? IDI_ZH_DARK : IDI_ZH);
+  *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(icon_id), IMAGE_ICON, cx,
+                              cy, LR_SHARED);
   return (*phIcon == NULL) ? E_FAIL : S_OK;
 }
 
@@ -246,16 +241,17 @@ STDMETHODIMP CLangBarItemButton::UnadviseSink(DWORD dwCookie) {
 }
 
 void CLangBarItemButton::UpdateWeaselStatus(weasel::Status stat) {
+  bool changed = !_initialized;
+  _initialized = true;
   if (stat.ascii_mode != ascii_mode) {
     ascii_mode = stat.ascii_mode;
+    changed = true;
   }
-  if (_current_schema_zhung_icon != _style.current_zhung_icon) {
-    _current_schema_zhung_icon = _style.current_zhung_icon;
+  if (_style.dark_mode != _dark_mode) {
+    _dark_mode = _style.dark_mode;
+    changed = true;
   }
-  if (_current_schema_ascii_icon != _style.current_ascii_icon) {
-    _current_schema_ascii_icon = _style.current_ascii_icon;
-  }
-  if (_pLangBarItemSink) {
+  if (changed && _pLangBarItemSink) {
     _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON);
   }
 }
@@ -398,8 +394,10 @@ void WeaselTSF::_UninitLanguageBar() {
 void WeaselTSF::_UpdateLanguageBar(weasel::Status stat) {
   if (!_pLangBarButton)
     return;
-  DWORD flags;
-  _GetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
+  DWORD flags = 0;
+  const HRESULT hr =
+      _GetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
+  const DWORD old_flags = flags;
   if (stat.ascii_mode)
     flags &= (~TF_CONVERSIONMODE_NATIVE);
   else
@@ -408,7 +406,9 @@ void WeaselTSF::_UpdateLanguageBar(weasel::Status stat) {
     flags |= TF_CONVERSIONMODE_FULLSHAPE;
   else
     flags &= (~TF_CONVERSIONMODE_FULLSHAPE);
-  _SetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
+  // 仅当状态实际变化时写入，避免每次按键都触发 compartment 变更通知。
+  if (hr != S_OK || flags != old_flags)
+    _SetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
 
   _pLangBarButton->UpdateWeaselStatus(stat);
 }

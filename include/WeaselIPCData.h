@@ -236,11 +236,6 @@ struct UIStyle {
   HoverType hover_type;
   AntiAliasMode antialias_mode;
   PreeditType preedit_type;
-  // custom icon settings
-  std::wstring current_zhung_icon;
-  std::wstring current_ascii_icon;
-  std::wstring current_half_icon;
-  std::wstring current_full_icon;
   // label format and mark_text
   std::wstring label_text_format;
   std::wstring mark_text;
@@ -315,10 +310,6 @@ struct UIStyle {
         hover_type(NONE),
         antialias_mode(DEFAULT),
         preedit_type(COMPOSITION),
-        current_zhung_icon(),
-        current_ascii_icon(),
-        current_half_icon(),
-        current_full_icon(),
         label_text_format(L"%s."),
         mark_text(),
         layout_type(LAYOUT_VERTICAL),
@@ -387,10 +378,6 @@ struct UIStyle {
         display_tray_icon != st.display_tray_icon ||
         ascii_tip_follow_cursor != st.ascii_tip_follow_cursor ||
         dark_mode != st.dark_mode ||
-        current_zhung_icon != st.current_zhung_icon ||
-        current_ascii_icon != st.current_ascii_icon ||
-        current_half_icon != st.current_half_icon ||
-        current_full_icon != st.current_full_icon ||
         enhanced_position != st.enhanced_position ||
         click_to_capture != st.click_to_capture ||
         label_text_format != st.label_text_format ||
@@ -453,10 +440,6 @@ void serialize(Archive& ar, weasel::UIStyle& s, const unsigned int version) {
   ar & s.display_tray_icon;
   ar & s.ascii_tip_follow_cursor;
   ar & s.dark_mode;
-  ar & s.current_zhung_icon;
-  ar & s.current_ascii_icon;
-  ar & s.current_half_icon;
-  ar & s.current_full_icon;
   ar & s.enhanced_position;
   ar & s.click_to_capture;
   ar & s.label_text_format;

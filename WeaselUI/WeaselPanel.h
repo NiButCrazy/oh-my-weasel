@@ -9,17 +9,7 @@ namespace weasel {
 class WeaselPanel {
  public:
   WeaselPanel(UI& ui);
-  ~WeaselPanel() {
-    ReleaseAllResources();
-    if (!m_current_zhung_icon.empty())
-      DestroyIcon(m_iconEnabled);
-    if (!m_current_ascii_icon.empty())
-      DestroyIcon(m_iconAlpha);
-    if (!m_current_half_icon.empty())
-      DestroyIcon(m_iconHalf);
-    if (!m_current_full_icon.empty())
-      DestroyIcon(m_iconFull);
-  }
+  ~WeaselPanel() { ReleaseAllResources(); }
   void MoveTo(RECT rc);
   void Refresh();
   void RepositionPreview();
@@ -111,10 +101,6 @@ class WeaselPanel {
   HICON m_iconFull;
   HICON m_iconHalf;
   HICON m_iconDisabled;
-  wstring m_current_zhung_icon;
-  wstring m_current_ascii_icon;
-  wstring m_current_half_icon;
-  wstring m_current_full_icon;
   bool m_current_zhung_icon_dark = false;
   bool m_current_ascii_icon_dark = false;
   bool m_current_full_icon_dark = false;

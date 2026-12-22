@@ -3,13 +3,10 @@
 #include "HorizontalLayout.h"
 #include "VHorizontalLayout.h"
 #include "VerticalLayout.h"
-#include <filesystem>
 #include <memory>
 #include <resource.h>
 #include <windowsx.h>
 #include <wrl/client.h>
-
-namespace fs = std::filesystem;
 
 using namespace weasel;
 
@@ -69,29 +66,23 @@ HINSTANCE GetWeaselResourceInstance() {
 }
 }  // namespace
 
-void LoadIconIfNeed(wstring& oicofile,
-                    const wstring& icofile,
-                    bool dark_mode,
+// 图标完全由 Weasel 控制：仅按深浅状态在内置的浅/深图标间切换。
+// id == dark_id 的图标（全角/半角）不受深浅影响，只加载一次。
+void LoadIconIfNeed(bool dark_mode,
                     bool& o_dark,
                     HICON& hIcon,
                     UINT id,
                     UINT dark_id) {
-  if (oicofile == icofile && (id == dark_id || o_dark == dark_mode))
+  const bool want_dark = (id != dark_id) && dark_mode;
+  if (o_dark == want_dark)
     return;
-  if (!oicofile.empty() && hIcon)
-    DestroyIcon(hIcon);
-  oicofile = icofile;
-  o_dark = dark_mode;
+  o_dark = want_dark;
   const int STATUS_ICON_SIZE = GetSystemMetrics(SM_CXICON);
   HINSTANCE hInstance = GetWeaselResourceInstance();
-  if (!icofile.empty() && fs::exists(fs::path(icofile)))
-    hIcon = (HICON)LoadImage(hInstance, icofile.c_str(), IMAGE_ICON,
-                             STATUS_ICON_SIZE, STATUS_ICON_SIZE,
-                             LR_LOADFROMFILE);
-  else
-    hIcon = (HICON)LoadImage(
-        hInstance, MAKEINTRESOURCE(dark_mode ? dark_id : id), IMAGE_ICON,
-        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+  hIcon = (HICON)LoadImage(hInstance,
+                           MAKEINTRESOURCE(want_dark ? dark_id : id),
+                           IMAGE_ICON, STATUS_ICON_SIZE, STATUS_ICON_SIZE,
+                           LR_SHARED);
 }
 
 WeaselPanel::WeaselPanel(UI& ui)
@@ -128,8 +119,8 @@ WeaselPanel::WeaselPanel(UI& ui)
                        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
   m_current_zhung_icon_dark = dark;
   m_current_ascii_icon_dark = dark;
-  m_current_full_icon_dark = dark;
-  m_current_half_icon_dark = dark;
+  m_current_full_icon_dark = false;
+  m_current_half_icon_dark = false;
 }
 
 BOOL WeaselPanel::IsWindow() const {
@@ -526,8 +517,7 @@ void WeaselPanel::DoPaint() {
     if (m_layout->ShouldDisplayStatusIcon()) {
       ComPtr<ID2D1Bitmap1> pBitmap;
 #define LOADICON(x, icon, id, dark_id) \
-  LoadIconIfNeed(m_##x, m_style.##x, m_style.dark_mode, \
-                 m_##x##_dark, icon, id, dark_id)
+  LoadIconIfNeed(m_style.dark_mode, m_##x##_dark, icon, id, dark_id)
       LOADICON(current_ascii_icon, m_iconAlpha, IDI_EN, IDI_EN_DARK);
       LOADICON(current_zhung_icon, m_iconEnabled, IDI_ZH, IDI_ZH_DARK);
       LOADICON(current_full_icon, m_iconFull, IDI_FULL_SHAPE, IDI_FULL_SHAPE);

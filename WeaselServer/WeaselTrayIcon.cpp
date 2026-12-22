@@ -12,8 +12,6 @@ WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
     : m_style(ui.style()),
       m_status(ui.status()),
       m_mode(INITIAL),
-      m_schema_zhung_icon(),
-      m_schema_ascii_icon(),
       m_disabled(false),
       m_dark_mode(false) {}
 
@@ -92,34 +90,16 @@ void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
   WeaselTrayMode mode = state.disabled     ? DISABLED
                         : state.ascii_mode ? ASCII
                                            : ZHUNG;
-  /* change icon, when
-          1,mode changed
-          2,icon changed
-          3,both m_schema_zhung_icon and state.current_zhung_icon empty(for
-     initialize) 4,both m_schema_ascii_icon and state.current_ascii_icon
-     empty(for initialize)
-  */
-  if (mode != m_mode || m_schema_zhung_icon != state.current_zhung_icon ||
-      (m_schema_zhung_icon.empty() && state.current_zhung_icon.empty()) ||
-      m_schema_ascii_icon != state.current_ascii_icon ||
-      (m_schema_ascii_icon.empty() && state.current_ascii_icon.empty()) ||
-      state.dark_mode != m_dark_mode) {
+  // 图标完全由 Weasel 控制：按中英与深浅状态选择内置图标。
+  if (mode != m_mode || state.dark_mode != m_dark_mode) {
     ShowIcon();
     m_mode = mode;
     m_dark_mode = state.dark_mode;
-    m_schema_zhung_icon = state.current_zhung_icon;
-    m_schema_ascii_icon = state.current_ascii_icon;
-    if (mode == ASCII) {
-      if (m_schema_ascii_icon.empty())
-        SetIcon(state.dark_mode ? IDI_EN_DARK : IDI_EN);
-      else
-        SetIcon(m_schema_ascii_icon.c_str());
-    } else if (mode == ZHUNG) {
-      if (m_schema_zhung_icon.empty())
-        SetIcon(state.dark_mode ? IDI_ZH_DARK : IDI_ZH);
-      else
-        SetIcon(m_schema_zhung_icon.c_str());
-    } else
+    if (mode == ASCII)
+      SetIcon(state.dark_mode ? IDI_EN_DARK : IDI_EN);
+    else if (mode == ZHUNG)
+      SetIcon(state.dark_mode ? IDI_ZH_DARK : IDI_ZH);
+    else
       SetIcon(IDI_RELOAD);
 
     if (mode_label[mode] && m_disabled == false) {
