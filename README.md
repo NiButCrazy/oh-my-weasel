@@ -1,117 +1,52 @@
-﻿【小狼毫】輸入法
-================
+﻿# oh-my-weasel
 
-基於 中州韻輸入法引擎／Rime Input Method Engine 等開源技術
+基于 [rime/weasel](https://github.com/rime/weasel) 0.18.0（小狼毫输入法）的个人构建版本，从上游 `4a21139` 重建。
 
-式恕堂 版權所無
+- 下载安装包：[Releases](https://github.com/NiButCrazy/oh-my-weasel/releases/latest)
+- 更新日志：见各版本 Release 说明
+- 上游项目与文档：<https://rime.im>、<https://github.com/rime/weasel>
 
-[![Download](https://img.shields.io/github/v/release/rime/weasel)](https://github.com/rime/weasel/releases/latest)
-[![Build status](https://github.com/rime/weasel/actions/workflows/commit-ci.yml/badge.svg)](https://github.com/rime/weasel/actions/workflows/commit-ci.yml)
-[![GitHub Tag](https://img.shields.io/github/tag/rime/weasel.svg)](https://github.com/rime/weasel)
+## 功能与修复
 
-授權條款：GPLv3
+- **内置深浅色状态图标**：内置中/英 × 浅/深四种状态图标（`resource\中文.ico`、`resource\英文.ico`、`resource\中文dark.ico`、`resource\英文dark.ico`），由 Weasel 按中英模式与系统深浅色主题统一选择；不再读取方案中的 `schema/icon` 等自定义图标配置。
+- **深色主题实时刷新**：切换系统深浅色主题后，托盘、语言栏、候选窗与通知提示图标立即刷新，无需等待下一次按键。
+- **提示面板定位**：server 侧提示面板（选项/中英切换、部署通知）优先显示在光标上方，避免与候选窗重叠；上方空间不足时回落到下方。
+- **提示面板刷新**：提示显示期间再次触发选项切换会立即刷新内容并重置隐藏计时，不再等待面板消失后才更新。
+- **Release 构建不启用 Direct2D 调试层**：避免加载 `D2D1Debug3.dll` 导致宿主进程退出时被误判资源泄漏并触发 `DebugBreak`。
+- **崩溃转储按需启用**：仅当环境变量 `WEASEL_CRASH_DUMP=1` 时安装未处理异常过滤器并写入 `%TEMP%\rime.weasel\*.dmp`，默认不接管宿主进程异常。
+- **语言栏更新优化**：仅在状态实际变化时通知图标重取与写入 compartment。
 
-項目主頁：https://rime.im
+## 安装
 
-您可能還需要 RIME 用於其他操作系統的發行版：
+运行 Releases 中的安装包覆盖安装即可，用户数据（`%APPDATA%\Rime`）保持不变。安装包同时包含 x64 与 Win32 组件。
 
-  * ibus-rime、fcitx5-rime 或 fcitx-rime 用於 Linux
-  * 【鼠鬚管】用於 macOS （64位）
+## 构建
 
-安裝輸入法
-----------
+依赖与上游相同（Visual Studio 2022+、Boost、`librime` 等）。构建时需同时重建 x64 与 Win32 两个平台后再打包：
 
-本品適用於 Windows 8.1 ~ Windows 11
+```powershell
+# 按需先配置 env.bat 中的 BOOST_ROOT
+.\build-weasel.ps1
+# Release 版本号（不带提交短哈希）：
+$env:WEASEL_BUILD = '<构建号>'; .\build-weasel.ps1 -ReleaseBuild
+```
 
-初次安裝時，安裝程序將顯示「安裝選項」對話框。
+其他参数：`-Configuration Debug`、`-Rebuild`、`-NoInstaller`、`-Platforms x64`。脚本会按 `build.bat` 规则生成 `weasel.props` 与版本号，依次构建 x64、Win32，再调用 NSIS 生成安装包。产物位于 `output\archives\weasel-<version>-installer.exe`。
 
-若要將【小狼毫】註冊到繁體中文（臺灣）鍵盤佈局，請在「輸入語言」欄選擇「中文（臺灣）」，再點擊「安裝」按鈕。
+也可沿用上游 `build.bat`：
 
-安裝完成後，仍可由開始菜單打開「安裝選項」更改輸入語言。
+```bat
+copy env.bat.template env.bat
+build.bat release weasel installer
+```
 
-使用輸入法
-----------
+## 软件更新
 
-選取輸入法指示器菜單裏的【中】字樣圖標，開始用小狼毫寫字。
+软件内检查更新使用本仓库 Releases 的最新发布资产：
 
-可通過快捷鍵 <kbd>Ctrl+`</kbd> 或 <kbd>F4</kbd> 呼出方案選單、切換輸入方式。
+- 默认频道：`https://github.com/NiButCrazy/oh-my-weasel/releases/latest/download/appcast.xml`
+- 测试频道：`https://github.com/NiButCrazy/oh-my-weasel/releases/latest/download/testing-appcast.xml`（注册表 `HKCU\Software\Rime\Weasel\UpdateChannel` 设为 `testing` 时使用）
 
-定製輸入法
-----------
+## 许可
 
-通過 開始菜單 » 小狼毫輸入法 訪問設定工具及常用位置。
-
-用戶詞庫、配置文件位於 `%AppData%\Rime`，可通過菜單中的「用戶文件夾」打開。高水平玩家調教 Rime 輸入法常會用到。
-
-修改詞庫、配置文件後，須「重新部署」方可生效。
-
-定製 Rime 的方法，請參考 Wiki [《定製指南》](https://github.com/rime/home/wiki/CustomizationGuide)。如需定製 Weasel 獨有的樣式和行為，請參考本倉庫 [Wiki 頁面](https://github.com/rime/weasel/wiki)。
-
-致謝
-----
-
-### 輸入方案設計：
-
-  * 【朙月拼音】系列及【八股文】詞典
-    - 部分數據來源於 CC-CEDICT、Android 拼音、新酷音、opencc 等開源項目
-    - 維護者：佛振、瑾昀
-  * 【注音／地球拼音】
-    - 維護者：佛振、瑾昀
-  * 【倉頡五代】
-    - 發明人：朱邦復先生
-    - 碼表源自 www.chinesecj.com
-    - 構詞碼表作者：惜緣
-
-  【五笔】【粵拼】【上海／蘇州吳語】【中古漢語拼音】【國際音標】等衆多方案
-  不再以安裝包預裝形式提供。可由 <https://github.com/rime/plum> 下載安裝。
-
-### 程序設計：
-
-  * [佛振](https://github.com/lotem)
-  * [鄒旭](https://github.com/zouxu09)
-  * [Xiangyan Sun](https://github.com/wishstudio)
-  * [Prcuvu](https://github.com/Prcuvu)
-  * [nameoverflow](https://github.com/nameoverflow)
-  * [fxliang](https://github.com/fxliang)
-  * [Azuk 443](https://github.com/determ1ne)
-
-  查看更多 [代碼貢獻者](https://github.com/rime/weasel/graphs/contributors)
-
-### 美術：
-
-  * 圖標設計／[Patricivs](https://github.com/Patricivs)
-  * 配色方案／Aben、P1461、Patricivs、skoj、佛振、五磅兔
-
-### 本品引用了以下開源軟件：
-
-  * [Boost C++ Libraries](http://www.boost.org/) (Boost Software License)
-  * [curl](https://curl.haxx.se/) (MIT/X derivate license)
-  * [google-glog](https://github.com/google/glog) (BSD 3-Clause License)
-  * [Google Test](https://github.com/google/googletest) (BSD 3-Clause License)
-  * [LevelDB](https://github.com/google/leveldb) (BSD 3-Clause License)
-  * [librime](https://github.com/rime/librime) (BSD 3-Clause License)
-  * [marisa-trie](https://github.com/s-yata/marisa-trie) (BSD 2-Clause License, LGPL 2.1)
-  * [OpenCC / 開放中文轉換](https://github.com/BYVoid/OpenCC) (Apache License 2.0)
-  * [plum](https://github.com/rime/plum) (GNU Lesser General Public License v3.0)
-  * [WinSparkle](https://github.com/vslavik/winsparkle) (MIT License)
-  * [yaml-cpp](https://github.com/jbeder/yaml-cpp) (MIT License)
-  * [7-Zip](https://www.7-zip.org) (GNU LGPLv2.1+ with unRAR restriction)
-
-問題與反饋
-----------
-
-發現程序有 bug，請到 GitHub 反饋
-<https://github.com/rime/weasel/issues>
-
-歡迎提交 pull request
-<https://github.com/rime/weasel/pulls>
-
-Rime 輸入法（不限於 Windows 平臺）功能、使用方法與配置相關的問題，請反饋到
-<https://github.com/rime/home/issues>
-
-聯繫方式
---------
-
-技術交流，歡迎光臨 [Rime 代碼之家](https://github.com/rime/home)，或致信 Rime 開發者 <rimeime@gmail.com>
-
-謝謝！
+GPLv3。输入法引擎与上游代码版权归 RIME 项目及其贡献者所有，详见上游 [rime/weasel](https://github.com/rime/weasel)。
