@@ -18,7 +18,8 @@ struct WeaselTrayIconState {
       : valid(false),
         display_tray_icon(false),
         disabled(false),
-        ascii_mode(false) {}
+        ascii_mode(false),
+        dark_mode(false) {}
 
   static WeaselTrayIconState From(const weasel::UIStyle& style,
                                   const weasel::Status& status) {
@@ -29,12 +30,14 @@ struct WeaselTrayIconState {
     state.ascii_mode = status.ascii_mode;
     state.current_zhung_icon = style.current_zhung_icon;
     state.current_ascii_icon = style.current_ascii_icon;
+    state.dark_mode = style.dark_mode;
     return state;
   }
 
   bool operator==(const WeaselTrayIconState& rhs) const {
     return valid == rhs.valid && display_tray_icon == rhs.display_tray_icon &&
            disabled == rhs.disabled && ascii_mode == rhs.ascii_mode &&
+           dark_mode == rhs.dark_mode &&
            current_zhung_icon == rhs.current_zhung_icon &&
            current_ascii_icon == rhs.current_ascii_icon;
   }
@@ -47,6 +50,7 @@ struct WeaselTrayIconState {
   bool display_tray_icon;
   bool disabled;
   bool ascii_mode;
+  bool dark_mode;
   std::wstring current_zhung_icon;
   std::wstring current_ascii_icon;
 };
@@ -83,6 +87,7 @@ class WeaselTrayIcon : public CSystemTray {
   std::wstring m_schema_zhung_icon;
   std::wstring m_schema_ascii_icon;
   bool m_disabled;
+  bool m_dark_mode;
 
   // Guarded by m_state_mutex.
   bool m_refresh_enabled = true;

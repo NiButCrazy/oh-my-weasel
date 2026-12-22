@@ -115,6 +115,10 @@ class WeaselPanel {
   wstring m_current_ascii_icon;
   wstring m_current_half_icon;
   wstring m_current_full_icon;
+  bool m_current_zhung_icon_dark = false;
+  bool m_current_ascii_icon_dark = false;
+  bool m_current_full_icon_dark = false;
+  bool m_current_half_icon_dark = false;
   UICallbackFunc& m_uiCallback;
   // window handle and per-instance click timer
   HWND m_hWnd;

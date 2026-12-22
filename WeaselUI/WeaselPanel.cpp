@@ -54,26 +54,44 @@ wstring FormatCandidateLabel(const wstring& label, const wchar_t* format) {
   swprintf_s<128>(buffer, format, label.c_str());
   return wstring(buffer);
 }
+
+// TSF 进程中 GetModuleHandle(nullptr) 取到的是宿主 exe 而非 weasel.dll，
+// 这里通过函数地址反查图标资源所在模块。
+HINSTANCE GetWeaselResourceInstance() {
+  HMODULE module = nullptr;
+  if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                         reinterpret_cast<LPCWSTR>(&GetWeaselResourceInstance),
+                         &module)) {
+    return module;
+  }
+  return GetModuleHandleW(nullptr);
+}
 }  // namespace
 
 void LoadIconIfNeed(wstring& oicofile,
                     const wstring& icofile,
+                    bool dark_mode,
+                    bool& o_dark,
                     HICON& hIcon,
-                    UINT id) {
-  if (oicofile == icofile)
+                    UINT id,
+                    UINT dark_id) {
+  if (oicofile == icofile && (id == dark_id || o_dark == dark_mode))
     return;
   if (!oicofile.empty() && hIcon)
     DestroyIcon(hIcon);
   oicofile = icofile;
+  o_dark = dark_mode;
   const int STATUS_ICON_SIZE = GetSystemMetrics(SM_CXICON);
-  HINSTANCE hInstance = GetModuleHandle(NULL);
+  HINSTANCE hInstance = GetWeaselResourceInstance();
   if (!icofile.empty() && fs::exists(fs::path(icofile)))
-    hIcon =
-        (HICON)LoadImage(hInstance, icofile.c_str(), IMAGE_ICON,
-                         STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_LOADFROMFILE);
+    hIcon = (HICON)LoadImage(hInstance, icofile.c_str(), IMAGE_ICON,
+                             STATUS_ICON_SIZE, STATUS_ICON_SIZE,
+                             LR_LOADFROMFILE);
   else
-    hIcon = (HICON)LoadImage(hInstance, MAKEINTRESOURCE(id), IMAGE_ICON,
-                             STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+    hIcon = (HICON)LoadImage(
+        hInstance, MAKEINTRESOURCE(dark_mode ? dark_id : id), IMAGE_ICON,
+        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
 }
 
 WeaselPanel::WeaselPanel(UI& ui)
@@ -91,12 +109,14 @@ WeaselPanel::WeaselPanel(UI& ui)
       hide_candidates(false) {
   // Prepare shared graphics resources early to reduce first paint latency.
   m_pD2D = std::make_shared<D2D>(m_style);
-  auto hInstance = GetModuleHandle(nullptr);
-  m_iconAlpha = (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_EN), IMAGE_ICON,
-                                 STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
-  m_iconEnabled =
-      (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_ZH), IMAGE_ICON,
-                       STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+  auto hInstance = GetWeaselResourceInstance();
+  const bool dark = m_style.dark_mode;
+  m_iconAlpha = (HICON)LoadImage(
+      hInstance, MAKEINTRESOURCE(dark ? IDI_EN_DARK : IDI_EN), IMAGE_ICON,
+      STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+  m_iconEnabled = (HICON)LoadImage(
+      hInstance, MAKEINTRESOURCE(dark ? IDI_ZH_DARK : IDI_ZH), IMAGE_ICON,
+      STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
   m_iconFull =
       (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_FULL_SHAPE), IMAGE_ICON,
                        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
@@ -106,6 +126,10 @@ WeaselPanel::WeaselPanel(UI& ui)
   m_iconDisabled =
       (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_RELOAD), IMAGE_ICON,
                        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+  m_current_zhung_icon_dark = dark;
+  m_current_ascii_icon_dark = dark;
+  m_current_full_icon_dark = dark;
+  m_current_half_icon_dark = dark;
 }
 
 BOOL WeaselPanel::IsWindow() const {
@@ -501,11 +525,13 @@ void WeaselPanel::DoPaint() {
     }
     if (m_layout->ShouldDisplayStatusIcon()) {
       ComPtr<ID2D1Bitmap1> pBitmap;
-#define LOADICON(x, icon, id) LoadIconIfNeed(m_##x, m_style.##x, icon, id)
-      LOADICON(current_ascii_icon, m_iconAlpha, IDI_EN);
-      LOADICON(current_zhung_icon, m_iconEnabled, IDI_ZH);
-      LOADICON(current_full_icon, m_iconFull, IDI_FULL_SHAPE);
-      LOADICON(current_half_icon, m_iconHalf, IDI_HALF_SHAPE);
+#define LOADICON(x, icon, id, dark_id) \
+  LoadIconIfNeed(m_##x, m_style.##x, m_style.dark_mode, \
+                 m_##x##_dark, icon, id, dark_id)
+      LOADICON(current_ascii_icon, m_iconAlpha, IDI_EN, IDI_EN_DARK);
+      LOADICON(current_zhung_icon, m_iconEnabled, IDI_ZH, IDI_ZH_DARK);
+      LOADICON(current_full_icon, m_iconFull, IDI_FULL_SHAPE, IDI_FULL_SHAPE);
+      LOADICON(current_half_icon, m_iconHalf, IDI_HALF_SHAPE, IDI_HALF_SHAPE);
 #undef LOADICON
 
       HICON& ico =

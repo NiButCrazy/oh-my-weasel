@@ -122,6 +122,7 @@ void RimeWithWeaselHandler::Initialize() {
       _UpdateUIStyle(&config, m_ui, true);
       _UpdateShowNotifications(&config, true);
       m_current_dark_mode = IsUserDarkMode();
+      m_ui->style().dark_mode = m_current_dark_mode;
       if (m_current_dark_mode) {
         const int BUF_SIZE = 255;
         char buffer[BUF_SIZE + 1] = {0};
@@ -230,11 +231,12 @@ DWORD RimeWithWeaselHandler::RemoveSession(WeaselSessionId ipc_id) {
 }
 
 void RimeWithWeaselHandler::UpdateColorTheme(BOOL darkMode) {
+  m_current_dark_mode = darkMode;
   RimeConfig config = {NULL};
   if (rime_api->config_open("weasel", &config)) {
     if (m_ui) {
       _UpdateUIStyle(&config, m_ui, true);
-      m_current_dark_mode = darkMode;
+      m_ui->style().dark_mode = darkMode;
       if (darkMode) {
         const int BUF_SIZE = 255;
         char buffer[BUF_SIZE + 1] = {0};
@@ -247,6 +249,9 @@ void RimeWithWeaselHandler::UpdateColorTheme(BOOL darkMode) {
       m_base_style = m_ui->style();
     }
     rime_api->config_close(&config);
+  } else if (m_ui) {
+    m_ui->style().dark_mode = darkMode;
+    m_base_style.dark_mode = darkMode;
   }
 
   for (auto& pair : m_session_status_map) {
@@ -570,6 +575,7 @@ void RimeWithWeaselHandler::_LoadSchemaSpecificSettings(
   _UpdateShowNotifications(&config);
   m_ui->style() = m_base_style;
   _UpdateUIStyle(&config, m_ui, false);
+  m_ui->style().dark_mode = m_current_dark_mode;
   SessionStatus& session_status = get_session_status(ipc_id);
   session_status.style = m_ui->style();
   UIStyle& style = session_status.style;
@@ -614,9 +620,20 @@ void RimeWithWeaselHandler::_LoadSchemaSpecificSettings(
       }
       return std::wstring();
     };
+    const auto load_icon_dark = [&](RimeConfig& config, const char* dark_key,
+                                    const char* key, const char* alias) {
+      if (m_current_dark_mode) {
+        auto dark_icon = load_icon(config, dark_key, NULL);
+        if (!dark_icon.empty())
+          return dark_icon;
+      }
+      return load_icon(config, key, alias);
+    };
     style.current_zhung_icon =
-        load_icon(config, "schema/icon", "schema/zhung_icon");
-    style.current_ascii_icon = load_icon(config, "schema/ascii_icon", NULL);
+        load_icon_dark(config, "schema/icon_dark", "schema/icon",
+                       "schema/zhung_icon");
+    style.current_ascii_icon = load_icon_dark(
+        config, "schema/ascii_icon_dark", "schema/ascii_icon", NULL);
     style.current_full_icon = load_icon(config, "schema/full_icon", NULL);
     style.current_half_icon = load_icon(config, "schema/half_icon", NULL);
   }

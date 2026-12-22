@@ -5,7 +5,6 @@
 // nasty
 #include <resource.h>
 
-static UINT mode_icon[] = {IDI_ZH, IDI_ZH, IDI_EN, IDI_RELOAD};
 static const WCHAR* mode_label[] = {NULL, /*L"中文"*/ NULL, /*L"西文"*/ NULL,
                                     L"Under maintenance"};
 
@@ -15,14 +14,15 @@ WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
       m_mode(INITIAL),
       m_schema_zhung_icon(),
       m_schema_ascii_icon(),
-      m_disabled(false) {}
+      m_disabled(false),
+      m_dark_mode(false) {}
 
 void WeaselTrayIcon::CustomizeMenu(HMENU hMenu) {}
 
 BOOL WeaselTrayIcon::Create(HWND hTargetWnd) {
   HMODULE hModule = GetModuleHandle(NULL);
   CIcon icon;
-  icon.LoadIconW(IDI_ZH);
+  icon.LoadIconW(m_style.dark_mode ? IDI_ZH_DARK : IDI_ZH);
   BOOL bRet =
       CSystemTray::Create(hModule, NULL, WM_WEASEL_TRAY_NOTIFY,
                           get_weasel_ime_name().c_str(), icon, IDR_MENU_POPUP);
@@ -102,23 +102,25 @@ void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
   if (mode != m_mode || m_schema_zhung_icon != state.current_zhung_icon ||
       (m_schema_zhung_icon.empty() && state.current_zhung_icon.empty()) ||
       m_schema_ascii_icon != state.current_ascii_icon ||
-      (m_schema_ascii_icon.empty() && state.current_ascii_icon.empty())) {
+      (m_schema_ascii_icon.empty() && state.current_ascii_icon.empty()) ||
+      state.dark_mode != m_dark_mode) {
     ShowIcon();
     m_mode = mode;
+    m_dark_mode = state.dark_mode;
     m_schema_zhung_icon = state.current_zhung_icon;
     m_schema_ascii_icon = state.current_ascii_icon;
     if (mode == ASCII) {
       if (m_schema_ascii_icon.empty())
-        SetIcon(mode_icon[mode]);
+        SetIcon(state.dark_mode ? IDI_EN_DARK : IDI_EN);
       else
         SetIcon(m_schema_ascii_icon.c_str());
     } else if (mode == ZHUNG) {
       if (m_schema_zhung_icon.empty())
-        SetIcon(mode_icon[mode]);
+        SetIcon(state.dark_mode ? IDI_ZH_DARK : IDI_ZH);
       else
         SetIcon(m_schema_zhung_icon.c_str());
     } else
-      SetIcon(mode_icon[mode]);
+      SetIcon(IDI_RELOAD);
 
     if (mode_label[mode] && m_disabled == false) {
       CString info;

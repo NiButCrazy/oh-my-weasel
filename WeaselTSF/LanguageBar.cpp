@@ -196,26 +196,22 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
-  if (ascii_mode) {
-    if (_style.current_ascii_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_EN), IMAGE_ICON,
-                                  GetSystemMetrics(SM_CXSMICON),
-                                  GetSystemMetrics(SM_CYSMICON), LR_SHARED);
-    else
-      *phIcon =
-          (HICON)LoadImageW(NULL, _style.current_ascii_icon.c_str(), IMAGE_ICON,
-                            GetSystemMetrics(SM_CXSMICON),
-                            GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
-  } else {
-    if (_style.current_zhung_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_ZH), IMAGE_ICON,
-                                  GetSystemMetrics(SM_CXSMICON),
-                                  GetSystemMetrics(SM_CYSMICON), LR_SHARED);
-    else
-      *phIcon =
-          (HICON)LoadImageW(NULL, _style.current_zhung_icon.c_str(), IMAGE_ICON,
-                            GetSystemMetrics(SM_CXSMICON),
-                            GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
+  if (!phIcon)
+    return E_INVALIDARG;
+  *phIcon = NULL;
+  const int cx = GetSystemMetrics(SM_CXSMICON);
+  const int cy = GetSystemMetrics(SM_CYSMICON);
+  const std::wstring& icon_path =
+      ascii_mode ? _style.current_ascii_icon : _style.current_zhung_icon;
+  if (!icon_path.empty())
+    *phIcon = (HICON)LoadImageW(NULL, icon_path.c_str(), IMAGE_ICON, cx, cy,
+                                LR_LOADFROMFILE);
+  if (!*phIcon) {
+    const UINT fallback =
+        ascii_mode ? (_style.dark_mode ? IDI_EN_DARK : IDI_EN)
+                   : (_style.dark_mode ? IDI_ZH_DARK : IDI_ZH);
+    *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(fallback), IMAGE_ICON,
+                                cx, cy, LR_SHARED);
   }
   return (*phIcon == NULL) ? E_FAIL : S_OK;
 }
