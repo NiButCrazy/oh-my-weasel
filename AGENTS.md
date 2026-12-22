@@ -1,0 +1,12 @@
+# 项目构建规范
+
+## Weasel 构建
+
+- 构建 Weasel 后必须同时构建 NSIS 安装包，不能只编译 `weasel.sln`。
+- 本机 `%ProgramFiles(x86)%\NSIS` 未安装，使用 `output\nsis-3.10\nsis-3.10\makensis.exe`（或 `output\nsis-3.08\nsis-3.08\makensis.exe`）。
+- 参数与 `build.bat` 一致：`WEASEL_VERSION` 取版本号（如 `0.18.0`）；`WEASEL_BUILD` 为匹配该版本的 tag 到 HEAD 的提交数；非 release 构建 `PRODUCT_VERSION` 为 `WEASEL_VERSION.WEASEL_BUILD.短哈希`，release 为 `WEASEL_VERSION.WEASEL_BUILD`。
+- 命令示例（仓库根目录）：
+  ```powershell
+  output\nsis-3.10\nsis-3.10\makensis.exe /DWEASEL_VERSION=0.18.0 /DWEASEL_BUILD=5 /DPRODUCT_VERSION=0.18.0.5.dadaa2f output\install.nsi
+  ```
+- 产物输出到 `output\archives\weasel-<PRODUCT_VERSION>-installer.exe`；`weaselARM*.dll`、`data\*.txt`、`data\*.gram` 的 warning 7010 属正常（未构建 ARM / 无附加数据）。
