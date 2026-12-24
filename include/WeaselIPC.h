@@ -170,6 +170,9 @@ class Server {
   // Callback invoked on the server message thread when a tray icon refresh is
   // requested from a pipe worker thread.
   void SetTrayRefreshCallback(std::function<void()> callback);
+  // Callback invoked on the server message thread when the system dark mode
+  // changes, so the tray can cache it instead of querying the registry.
+  void SetSystemDarkModeCallback(std::function<void(bool)> callback);
 
  private:
   ServerImpl* m_pImpl;

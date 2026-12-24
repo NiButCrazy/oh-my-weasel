@@ -57,8 +57,13 @@ LRESULT ServerImpl::OnColorChange(UINT uMsg,
                                   WPARAM wParam,
                                   LPARAM lParam,
                                   BOOL& bHandled) {
-  if (IsUserDarkMode() != m_darkMode) {
-    m_darkMode = IsUserDarkMode();
+  const BOOL dark_mode = IsUserDarkMode();
+  if (dark_mode != m_darkMode) {
+    m_darkMode = dark_mode;
+    // 先更新托盘缓存的深浅色，再触发样式更新（其中会请求托盘刷新）。
+    if (m_systemDarkModeCallback) {
+      m_systemDarkModeCallback(m_darkMode != FALSE);
+    }
     m_pRequestHandler->UpdateColorTheme(m_darkMode);
   }
   return 0;
@@ -484,6 +489,10 @@ void Server::AddMenuHandler(UINT uID, CommandHandler handler) {
 
 void Server::SetTrayRefreshCallback(std::function<void()> callback) {
   m_pImpl->SetTrayRefreshCallback(callback);
+}
+
+void Server::SetSystemDarkModeCallback(std::function<void(bool)> callback) {
+  m_pImpl->SetSystemDarkModeCallback(callback);
 }
 
 HWND Server::GetHWnd() {

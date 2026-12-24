@@ -14,14 +14,15 @@ WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
       m_status(ui.status()),
       m_mode(INITIAL),
       m_disabled(false),
-      m_dark_mode(false) {}
+      m_dark_mode(false),
+      m_system_dark_mode(IsUserDarkMode()) {}
 
 void WeaselTrayIcon::CustomizeMenu(HMENU hMenu) {}
 
 BOOL WeaselTrayIcon::Create(HWND hTargetWnd) {
   HMODULE hModule = GetModuleHandle(NULL);
   CIcon icon;
-  icon.LoadIconW(m_style.dark_mode ? IDI_ZH_DARK : IDI_ZH);
+  icon.LoadIconW(m_system_dark_mode ? IDI_ZH_DARK : IDI_ZH);
   BOOL bRet =
       CSystemTray::Create(hModule, NULL, WM_WEASEL_TRAY_NOTIFY,
                           get_weasel_ime_name().c_str(), icon, IDR_MENU_POPUP);
@@ -41,17 +42,31 @@ void WeaselTrayIcon::RequestRefresh() {
   if (!m_refresh_enabled) {
     return;
   }
-  m_pending_state = WeaselTrayIconState::From(m_style, m_status);
+  WeaselTrayIconState state = WeaselTrayIconState::From(m_style, m_status);
   // 托盘深浅色只跟随系统主题：m_ui->style() 会被活动会话的旧样式覆盖
   // （桌面、开始菜单等 .default 会话），导致深色切换后托盘不刷新。
-  m_pending_state.dark_mode = IsUserDarkMode();
-  if (m_refresh_pending) {
+  state.dark_mode = m_system_dark_mode.load(std::memory_order_relaxed);
+  // 与已应用状态一致时无需刷新。
+  if (state == m_applied_state) {
+    // 已排队的请求可能携带中间状态，改为当前真实状态，避免应用过期快照。
+    if (m_refresh_pending)
+      m_pending_state = state;
     return;
   }
+  // 已排队且状态相同则合并。
+  if (m_refresh_pending && state == m_pending_state)
+    return;
+  m_pending_state = state;
+  if (m_refresh_pending)
+    return;
   m_refresh_pending = true;
   if (!::PostMessage(GetTargetWnd(), WM_WEASEL_SERVICE_NOTIFY, 0, 0)) {
     m_refresh_pending = false;
   }
+}
+
+void WeaselTrayIcon::SetSystemDarkMode(bool dark_mode) {
+  m_system_dark_mode.store(dark_mode, std::memory_order_relaxed);
 }
 
 void WeaselTrayIcon::ApplyRefresh() {
@@ -68,6 +83,7 @@ void WeaselTrayIcon::ApplyRefresh() {
   Refresh(state);
   {
     std::lock_guard<std::mutex> lock(m_state_mutex);
+    m_applied_state = state;
     m_refresh_in_progress = false;
   }
   m_state_cv.notify_all();

@@ -50,6 +50,8 @@ int WeaselServerApp::Run() {
   else
     LOG(INFO) << "tray icon created";
   m_server.SetTrayRefreshCallback([this]() { tray_icon.ApplyRefresh(); });
+  m_server.SetSystemDarkModeCallback(
+      [this](bool dark_mode) { tray_icon.SetSystemDarkMode(dark_mode); });
   tray_icon.RequestRefresh();
 
   LOG(INFO) << "entering IPC message loop";

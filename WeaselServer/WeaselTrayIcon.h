@@ -3,6 +3,7 @@
 #include <WeaselIPC.h>
 #include "SystemTraySDK.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 
@@ -70,6 +71,10 @@ class WeaselTrayIcon : public CSystemTray {
   // Runs on the server message thread (no g_api_mutex held).
   void ApplyRefresh();
 
+  // Cached system-wide dark mode, pushed from the server window thread when the
+  // theme changes, so that RequestRefresh never has to query the registry.
+  void SetSystemDarkMode(bool dark_mode);
+
  protected:
   virtual void CustomizeMenu(HMENU hMenu);
 
@@ -80,12 +85,14 @@ class WeaselTrayIcon : public CSystemTray {
   WeaselTrayMode m_mode;
   bool m_disabled;
   bool m_dark_mode;
+  std::atomic<bool> m_system_dark_mode;
 
   // Guarded by m_state_mutex.
   bool m_refresh_enabled = true;
   bool m_refresh_pending = false;
   bool m_refresh_in_progress = false;
   WeaselTrayIconState m_pending_state;
+  WeaselTrayIconState m_applied_state;
   std::mutex m_state_mutex;
   std::condition_variable m_state_cv;
 };
