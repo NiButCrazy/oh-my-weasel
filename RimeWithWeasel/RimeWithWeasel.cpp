@@ -5,9 +5,14 @@
 #include <WeaselStyleColor.h>
 #include <WeaselUtility.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <array>
+#include <mutex>
+#include <thread>
 #include <vector>
 #include <regex>
 #include <rime_api.h>
@@ -66,20 +71,83 @@ bool _UpdateUIStyleColor(RimeConfig* config,
                          const std::string& color = std::string());
 void _LoadAppOptions(RimeConfig* config, AppOptionsByAppName& app_options);
 
+namespace {
+
+// explorer.exe 的 TSF 会话与 shell UI 线程存在时序竞争，直接刷新托盘会造成
+// 图标错乱甚至卡死（参见 45cf112、f11831f）。这里保留 100ms 延迟，但复用同一个
+// 工作者并合并延迟窗口内的重复请求，避免每次按键都新建线程。
+class DelayedTrayRefresh {
+ public:
+  void Post(std::function<void()> callback) {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    m_callback = std::move(callback);
+    // 只在没有待处理请求时设置截止时间：窗口内的后续请求不会顺延刷新。
+    if (!m_pending) {
+      m_pending = true;
+      m_deadline = std::chrono::steady_clock::now() + kDelay;
+    }
+    if (!m_thread.joinable())
+      m_thread = std::thread([this]() { _Run(); });
+    m_cv.notify_all();
+  }
+
+  ~DelayedTrayRefresh() {
+    {
+      std::lock_guard<std::mutex> lock(m_mutex);
+      m_stop = true;
+    }
+    m_cv.notify_all();
+    if (m_thread.joinable())
+      m_thread.join();
+  }
+
+ private:
+  void _Run() {
+    std::unique_lock<std::mutex> lock(m_mutex);
+    for (;;) {
+      m_cv.wait(lock, [this]() { return m_stop || m_pending; });
+      if (m_stop)
+        return;
+      // 等待固定的延迟窗口；窗口内到达的新请求只更新回调，不推迟刷新。
+      m_cv.wait_until(lock, m_deadline, [this]() { return m_stop; });
+      if (m_stop)
+        return;
+      auto callback = std::move(m_callback);
+      m_callback = nullptr;
+      m_pending = false;
+      lock.unlock();
+      if (callback)
+        callback();
+      lock.lock();
+    }
+  }
+
+  static constexpr std::chrono::milliseconds kDelay{100};
+  std::mutex m_mutex;
+  std::condition_variable m_cv;
+  std::thread m_thread;
+  std::function<void()> m_callback;
+  std::chrono::steady_clock::time_point m_deadline;
+  bool m_pending = false;
+  bool m_stop = false;
+};
+
+}  // namespace
+
 void _RefreshTrayIcon(const RimeSessionId session_id,
                       const std::function<void()> _UpdateUICallback) {
   // Dangerous, don't touch
   static char app_name[256] = {0};
   auto ret = rime_api->get_property(session_id, "client_app", app_name,
                                     sizeof(app_name) - 1);
-  if (!ret || u8tow(app_name) == std::wstring(L"explorer.exe"))
-    boost::thread th([=]() {
-      ::Sleep(100);
-      if (_UpdateUICallback)
-        _UpdateUICallback();
-    });
-  else if (_UpdateUICallback)
+  if (!_UpdateUICallback)
+    return;
+  if (!ret || u8tow(app_name) == std::wstring(L"explorer.exe")) {
+    static DelayedTrayRefresh delayed_refresh;
+    delayed_refresh.Post(_UpdateUICallback);
+  } else {
     _UpdateUICallback();
+  }
 }
 
 void RimeWithWeaselHandler::_Setup() {
