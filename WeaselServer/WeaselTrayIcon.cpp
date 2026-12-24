@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "WeaselTrayIcon.h"
+#include <WeaselUtility.h>
 #include <atlstr.h>
 
 // nasty
@@ -41,6 +42,9 @@ void WeaselTrayIcon::RequestRefresh() {
     return;
   }
   m_pending_state = WeaselTrayIconState::From(m_style, m_status);
+  // 托盘深浅色只跟随系统主题：m_ui->style() 会被活动会话的旧样式覆盖
+  // （桌面、开始菜单等 .default 会话），导致深色切换后托盘不刷新。
+  m_pending_state.dark_mode = IsUserDarkMode();
   if (m_refresh_pending) {
     return;
   }
