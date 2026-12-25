@@ -112,7 +112,7 @@ if (Test-Path -LiteralPath $rcStub) {
 # 3. 计算版本号（与 build.bat 逻辑一致）
 $versionMajor = if ($env:VERSION_MAJOR) { $env:VERSION_MAJOR } else { '0' }
 $versionMinor = if ($env:VERSION_MINOR) { $env:VERSION_MINOR } else { '18' }
-$versionPatch = if ($env:VERSION_PATCH) { $env:VERSION_PATCH } else { '0' }
+$versionPatch = if ($env:VERSION_PATCH) { $env:VERSION_PATCH } else { '1' }
 $weaselVersion = if ($env:WEASEL_VERSION) { $env:WEASEL_VERSION } else { "$versionMajor.$versionMinor.$versionPatch" }
 $weaselBuild = if ($env:WEASEL_BUILD) { $env:WEASEL_BUILD } else { '0' }
 $productVersion = "$weaselVersion.$weaselBuild"
