@@ -30,6 +30,13 @@ struct SessionStatus {
   RimeStatus status;
   bool __synced;
   RimeSessionId session_id;
+  // 按「下」展开的候选：一页排成一行，expand_first 是最上面一行的页码
+  bool expanded = false;
+  int expand_first = 0;
+  int expand_columns = 0;
+  std::string expand_key;     // 展开时在打的内容，变了就收起
+  // 升级时没关的程序还在用旧版引擎文件，不会画网格，硬给它会排成一长条
+  bool client_grid = false;
 };
 typedef std::map<DWORD, SessionStatus> SessionStatusMap;
 typedef DWORD WeaselSessionId;
@@ -83,6 +90,10 @@ class RimeWithWeaselHandler : public weasel::RequestHandler {
   bool _Respond(WeaselSessionId ipc_id, EatLine eat);
   void _ReadClientInfo(WeaselSessionId ipc_id, LPWSTR buffer);
   void _GetCandidateInfo(weasel::CandidateInfo& cinfo, RimeContext& ctx);
+  bool _ProcessExpandKey(const weasel::KeyEvent& key, WeaselSessionId ipc_id);
+  void _ExpandCandidateInfo(weasel::CandidateInfo& cinfo,
+                            const RimeContext& ctx,
+                            WeaselSessionId ipc_id);
   void _GetStatus(weasel::Status& stat,
                   WeaselSessionId ipc_id,
                   weasel::Context& ctx);
@@ -124,6 +135,8 @@ class RimeWithWeaselHandler : public weasel::RequestHandler {
   SessionStatusMap m_session_status_map;
   bool m_current_dark_mode;
   bool m_global_ascii_mode;
+  bool m_expand_candidates = true;
+  bool m_linear_arrows = true;  // 左右选词（false = 上下选词，不展开）
   int m_show_notifications_time;
   DWORD m_pid;
 };
