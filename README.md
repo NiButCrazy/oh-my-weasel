@@ -15,6 +15,7 @@
 - **Release 构建不启用 Direct2D 调试层**：避免加载 `D2D1Debug3.dll` 导致宿主进程退出时被误判资源泄漏并触发 `DebugBreak`。
 - **崩溃转储按需启用**：仅当环境变量 `WEASEL_CRASH_DUMP=1` 时安装未处理异常过滤器并写入 `%TEMP%\rime.weasel\*.dmp`，默认不接管宿主进程异常。
 - **语言栏更新优化**：仅在状态实际变化时通知图标重取与写入 compartment。
+- **横排候选按「下」展开为多行网格**：横排候选按「下」不再翻页，而是把后续页面一起摊开，最多显示 5 行；用上下左右移动高亮，Esc 或第一行按「上」收起，输入内容变化时自动收起；数字键与鼠标按展开后的实际候选选择。可在 `weasel.custom.yaml` 中设置 `weasel/expand_candidates: false` 关闭该功能，或设置 `weasel/linear_arrows: false` 让上下选词方案不展开。
 
 ## 安装
 
